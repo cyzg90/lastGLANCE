@@ -61,7 +61,7 @@ const check = (ok, what) => {
 
 // --no-sandbox: CI runners (and root in containers) cannot use Chromium's
 // setuid sandbox. The shipped app keeps it.
-const app = await electron.launch({ executablePath, args: ['--no-sandbox'], timeout: 60_000 })
+const app = await electron.launch({ executablePath, args: ['--no-sandbox', '--lang=en-US'], timeout: 60_000 })
 const pageErrors = []
 try {
   const page = await app.firstWindow()
@@ -69,6 +69,8 @@ try {
   await page.waitForLoadState('load')
   // The app is up once React has rendered its header.
   await page.waitForSelector('header', { timeout: 30_000 })
+  const getStarted = page.getByRole('button', { name: 'Get Started', exact: true })
+  if (await getStarted.isVisible()) await getStarted.click({ timeout: 10_000 })
 
   const url = page.url()
   check(url.startsWith('app://lastglance/'), `page is on app://lastglance (${url})`)
@@ -387,6 +389,14 @@ try {
   // Stream Deck (docs/mcp-and-stream-deck.md, section 6): on through the same
   // transition Settings sends, then a client exactly as the plugin's backend
   // connects (no Origin), a press, and the page's database.
+  const deckChoreName = `Stream Deck smoke ${Date.now()}`
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Add a chore', exact: true }).click({ timeout: 10_000 })
+  const choreNameField = page.getByPlaceholder('e.g. Mop kitchen', { exact: true })
+  await choreNameField.fill(deckChoreName, { timeout: 10_000 })
+  await choreNameField.press('Enter')
+  await choreNameField.waitFor({ state: 'hidden', timeout: 10_000 })
+
   const deckOn = await page.evaluate(() => window.lastGlanceDesktop.localIntegrations.transition({ type: 'set-stream-deck', enabled: true }))
   let deckView = deckOn?.view
   for (let i = 0; i < 50 && !deckView?.streamDeck?.status?.running && !deckView?.streamDeck?.status?.error; i++) {
@@ -409,12 +419,15 @@ try {
     const token = await waitFor((m) => m.type === 'lg:token')
     check(/^[0-9a-f]{32}$/.test(token?.token ?? ''), 'the deck is handed a session token')
     // The snapshot arrives from the page; until it has, the state says not ready.
-    page.evaluate(() => window.dispatchEvent(new Event('lg:chore-logged')))
-    const state = await waitFor((m) => m.type === 'lg:state' && m.ready && m.chores.length > 0)
-    check(!!state, `the deck gets the chores (${state?.chores?.length ?? 0})`)
-    // A chore nobody did in the last minute: a rerun on the same profile must not press one the last run did.
-    const target = state?.chores.find((c) => !c.justDone && (!c.lastCompletedAt || Date.now() - Date.parse(c.lastCompletedAt) > 61_000))
-    if (target) {
+    await page.evaluate(() => window.dispatchEvent(new Event('lg:chore-logged')))
+    const state = await waitFor((m) => m.type === 'lg:state' && m.ready && m.chores.some((c) => c.name === deckChoreName))
+    const target = state?.chores.find((c) => c.name === deckChoreName)
+    if (!target) {
+      const lastState = messages.findLast((m) => m.type === 'lg:state')
+      const detail = lastState ? `last state: ready=${lastState.ready}, chores=${lastState.chores.length}` : 'no state received'
+      check(false, `the deck gets ${deckChoreName} (${detail})`)
+    } else {
+      check(true, `the deck gets ${deckChoreName}`)
       const completions = () => page.evaluate(() => new Promise((resolve) => {
         const req = indexedDB.open('lastglance')
         req.onsuccess = () => {
