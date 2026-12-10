@@ -73,6 +73,36 @@ const MAIN_RUNTIME_PACKAGES = [
   'ws',
 ];
 
+// The in-app updater's library (electron/appUpdater.ts loads it dynamically;
+// docs/desktop-auto-update.md) with everything it loads in turn. Direct builds
+// only: the Mac App Store delivers its own updates and rejects an app that
+// carries another mechanism, so the store package has none of it.
+// builderConfig.test.ts holds these lists to the library's dependency closure.
+const UPDATER_RUNTIME_PACKAGES = [
+  'electron-updater',
+  'builder-util-runtime',
+  'debug',
+  'ms',
+  'fs-extra',
+  'graceful-fs',
+  'jsonfile',
+  'universalify',
+  'js-yaml',
+  'argparse',
+  'lazy-val',
+  'lodash.escaperegexp',
+  'lodash.isequal',
+  'tiny-typed-emitter',
+];
+// The versions npm nested inside a package rather than at the top level
+// (electron-updater's semver, builder-util-runtime's sax). A `node_modules/x/**/*`
+// pattern does not reach a node_modules folder inside x, so each is copied by
+// a file set of its own: without sax the packaged updater did not load.
+const UPDATER_NESTED_PACKAGES = [
+  'electron-updater/node_modules/semver',
+  'builder-util-runtime/node_modules/sax',
+];
+
 module.exports = {
   // com.lastglance.app matches Android. The MAS build switches to
   // com.lastglance, the iOS bundle id, for Universal Purchase. appId is global
@@ -112,12 +142,26 @@ module.exports = {
     'node_modules/@glance-apps/billing/package.json',
     'node_modules/@glance-apps/billing/dist/electron-main/**/*',
     ...MAIN_RUNTIME_PACKAGES.map((name) => `node_modules/${name}/**/*`),
+    ...(isMasBuild ? [] : UPDATER_RUNTIME_PACKAGES.map((name) => `node_modules/${name}/**/*`)),
+    ...(isMasBuild ? [] : UPDATER_NESTED_PACKAGES.map((rel) => ({ from: `node_modules/${rel}`, to: `node_modules/${rel}`, filter: ['**/*'] }))),
     // The Claude Desktop setup is left out of the Mac App Store build
     // (docs/mcp-and-stream-deck.md, section 7: the app must not install or run
     // code there). Top-level negations: a per-target files array is a separate
     // matcher whose negations do not compose (dayGLANCE's finding).
-    ...(isMasBuild ? ['!dist-electron/mcpDesktopSetup*', '!dist-electron/mcpDesktopConfig*'] : []),
+    //
+    // The in-app updater (electron/appUpdater*.ts) is excluded the same way,
+    // with the library it drives: the Mac App Store delivers its own updates.
+    // main.ts loads the module dynamically, so its absence is a no-op
+    // (docs/desktop-auto-update.md).
+    ...(isMasBuild ? [
+      '!dist-electron/mcpDesktopSetup*',
+      '!dist-electron/mcpDesktopConfig*',
+      '!dist-electron/appUpdater*',
+      '!**/node_modules/electron-updater/**',
+    ] : []),
   ],
+  // The WebDAV custom packages are installed manually and carry no update feed.
+  publish: null,
   // The tray icons (section 7), outside the asar so nativeImage reads them
   // from process.resourcesPath/tray.
   extraResources: [{ from: 'electron/resources/tray', to: 'tray' }],
@@ -168,6 +212,17 @@ module.exports = {
     icon: 'electron/resources/icon.png',
     target: [{ target: 'nsis' }],
   },
+  nsis: {
+    // No spaces in the installer's name, and that is load-bearing for updates.
+    // The default is "lastGLANCE Setup 3.3.2.exe". GitHub renames an uploaded
+    // asset with spaces (to lastGLANCE.Setup.3.3.2.exe), while latest.yml,
+    // written at build time, would name it lastGLANCE-Setup-3.3.2.exe: the
+    // updater would then ask for a file the release does not have. This
+    // pattern is the name the release assets have always ended up with, so the
+    // file, latest.yml and the published asset agree, and existing download
+    // links keep working.
+    artifactName: '${productName}.Setup.${version}.${ext}',
+  },
   // The AppImage's own options: forces the arch into every AppImage name (x64
   // otherwise loses its suffix and gets downloaded onto ARM), without renaming
   // the deb, which keeps Debian's name_version_arch.deb.
@@ -180,7 +235,19 @@ module.exports = {
     // description becomes the launcher tooltip.
     category: 'Office',
     description: 'When did you last...? A last-done tracker for the things that matter.',
-    icon: 'electron/resources/icon.png',
+    // A folder of NxN.png, not one PNG: electron-builder installs each file as
+    // it is under hicolor/<its size>/apps and resizes nothing. The 1024px
+    // icon.png landed in hicolor/1024x1024, a folder the theme's index does not
+    // list, so a desktop found no icon for the menu entry, the dock or the
+    // window (dayGLANCE's 512px icon was found). scripts/gen-desktop-icons.mjs
+    // writes the folder.
+    icon: 'electron/resources/icons',
+    // Names the installed .desktop file for desktopName (package.json,
+    // lastglance.desktop) and writes the same name as StartupWMClass, which is what
+    // Electron gives the running window as its X11 class and Wayland app_id.
+    // Without it StartupWMClass was the productName, which differs in case, so
+    // a desktop could not tie the window to its menu entry.
+    syncDesktopName: true,
     desktop: {
       entry: {
         Keywords: 'chores;tracker;household;habits;people;contacts;journal;',

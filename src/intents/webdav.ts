@@ -205,29 +205,36 @@ export async function putFile(baseUrl: string, folderPath: string, filename: str
 const HREF_RE = /<[^>]*:href[^>]*>([^<]*)<\/[^>]*:href>/gi
 
 export async function listFiles(baseUrl: string, folderPath: string, authHeader: string): Promise<string[]> {
-  const folderUrl = buildFolderUrl(baseUrl, folderPath) + '/'
   try {
-    const res = await webdavFetch('PROPFIND', folderUrl, authHeader, {
-      extraHeaders: { Depth: '1', 'Content-Type': 'application/xml' },
-      body: PROPFIND_BODY,
-    })
-    if (res.status === 404) return []
-    if (!res.ok) return []
-    const text = await res.text()
-    const filenames: string[] = []
-    let match: RegExpExecArray | null
-    HREF_RE.lastIndex = 0
-    while ((match = HREF_RE.exec(text)) !== null) {
-      const href = decodeURIComponent(match[1].trim())
-      const filename = href.split('/').pop() ?? ''
-      if (filename.endsWith('.json')) {
-        filenames.push(filename)
-      }
-    }
-    return filenames
+    return await listFilesStrict(baseUrl, folderPath, authHeader)
   } catch {
     return []
   }
+}
+
+// The .json files in a folder: [] when the folder does not exist, and a throw
+// for any other failure, where listFiles answers []. For a reader that must
+// tell "nothing there" from "could not look" (capabilities.ts).
+export async function listFilesStrict(baseUrl: string, folderPath: string, authHeader: string): Promise<string[]> {
+  const folderUrl = buildFolderUrl(baseUrl, folderPath) + '/'
+  const res = await webdavFetch('PROPFIND', folderUrl, authHeader, {
+    extraHeaders: { Depth: '1', 'Content-Type': 'application/xml' },
+    body: PROPFIND_BODY,
+  })
+  if (res.status === 404) return []
+  if (!res.ok) throw new Error(`PROPFIND ${folderPath} failed: ${res.status} ${res.statusText}`)
+  const text = await res.text()
+  const filenames: string[] = []
+  let match: RegExpExecArray | null
+  HREF_RE.lastIndex = 0
+  while ((match = HREF_RE.exec(text)) !== null) {
+    const href = decodeURIComponent(match[1].trim())
+    const filename = href.split('/').pop() ?? ''
+    if (filename.endsWith('.json')) {
+      filenames.push(filename)
+    }
+  }
+  return filenames
 }
 
 export async function getFile(baseUrl: string, folderPath: string, filename: string, authHeader: string): Promise<string> {

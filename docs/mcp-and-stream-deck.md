@@ -279,6 +279,12 @@ read-only by default, no deletes, a rate limit and undo instead.
   cache (`electron/deckModel.ts`, pure): no new push from the page, no 15-second
   re-render loop. A one-minute tick recomputes the fill ratios from each
   chore's last completion so a key ages while the window is closed.
+- **A key is sent only what changed** (`stream-deck-plugin/src/lastSent.ts`).
+  Every key is redrawn on each state and on the tick, and most of those
+  redraws are the picture it already shows; sending it again is a write over
+  USB for nothing. A key that appears (a page or profile switched to it), a
+  device that comes or goes and a send that failed are drawn whatever they
+  were last sent.
 - **Writes go through `commands.json`**, with a new source `streamdeck`. That is
   what the queue was built for: a press must not be lost if the window is
   closed or the page is busy, and needs no reply.
@@ -301,7 +307,7 @@ rollup imports it, as dayGLANCE's does), version 1:
 
 ### 6.3 The plugin
 
-`stream-deck-plugin/` in this repo, `@elgato/streamdeck` v2 (SDK 2, Node 20),
+`stream-deck-plugin/` in this repo, `@elgato/streamdeck` v3 (SDK 2, Node 20; Stream Deck 7.1 or later),
 UUID `com.lastglance.streamdeck`, its own `package.json` and lockfile. Keys are
 drawn as SVG, 144×144 on a key and 200×100 on the Stream Deck + touch strip
 (`src/render.ts`); what each key shows is a pure function of the app's
@@ -326,6 +332,11 @@ drawn as SVG, 144×144 on a key and 200×100 on the Stream Deck + touch strip
   instants, DST included. The plugin only shortens them. The state also carries
   the pinned chores in the app's order. Both are optional fields of protocol
   version 1: a plugin keeps working against an app from before them.
+- **Out of season is out of sight.** A chore out of its season is left out of
+  the snapshot the keys are drawn from (`src/native/snapshot.ts`), as it is left
+  out of the app's own lists: Due, Pinned and Soon neither show nor count it,
+  and a Chore key set to one reads "Not found" until its season starts again.
+  The widgets and the tray read the same snapshot.
 - **Soon** was called Overview, and keeps its action id
   (`com.lastglance.streamdeck.overview`), so a key already placed keeps working.
 - **Lists on a dial:** Due, Pinned, Reach out and Coming up share one list

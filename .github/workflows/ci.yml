@@ -12,16 +12,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+
+      # `npm audit` over the app's and the Stream Deck plugin's lockfiles. Fails
+      # only on advisories not already triaged in scripts/audit-check.mjs.
+      - name: Audit dependencies
+        run: npm run audit
+
+      # Every package version the lockfiles pin, asked of the registry. Fails
+      # on a deprecated one not yet triaged in scripts/deprecation-check.mjs;
+      # an install from a warm cache, like the one above, prints none of them.
+      - name: Check for deprecated packages
+        run: npm run audit:deprecated
 
       - name: Lint
         run: npm run lint
@@ -43,12 +54,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -85,19 +96,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       # electron-builder downloads the Electron binary (a GitHub release asset)
       # into ~/.cache/electron. Cached, the 127 MB zip comes down only when the
       # lockfile changes.
       - name: Cache the Electron download
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -131,7 +142,7 @@ jobs:
 
       - name: Upload the screenshot
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: desktop-smoke
           path: desktop-smoke.png

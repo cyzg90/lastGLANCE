@@ -84,10 +84,11 @@ exists (the Android APK's, say), the files are uploaded to it and it stays as
 it is; otherwise a draft release is created with them. Write or finish the
 release notes there (no em dashes, per CLAUDE.md), and publish.
 
-Desktop users on an older version see a "lastGLANCE x.y.z is available" notice
-within a few hours: the app checks for the latest published release that has a
-download for their OS. A release without desktop files is never announced to
-them.
+### WebDAV custom updates
+
+Users update the WebDAV custom desktop app by downloading and running the
+installer from the custom release. These packages ship with automatic
+updates disabled.
 
 ### The Stream Deck plugin
 
@@ -99,7 +100,7 @@ parts, `1.0.1.0`) and `version` in `stream-deck-plugin/package.json` before
 tagging. To publish it on the Elgato Marketplace, a manual step:
 
 1. Download the `.streamDeckPlugin` from the release and install it on a Mac or
-   PC with Stream Deck 6.5 or later; check a Chore key against the running app.
+   PC with Stream Deck 7.1 or later; check a Chore key against the running app.
 2. Submit it at the Elgato Marketplace's maker portal as a new version of
    lastGLANCE, with the release notes (no em dashes) and, for a new action,
    screenshots of its keys.
@@ -142,7 +143,8 @@ Then:
 
 - Download the macOS `dmg` on a Mac that has never run the app. It should open
   without a Gatekeeper warning (signed builds only).
-- On an install of the previous version, check that the update notice appears.
+- Install the new package over the previous version and verify that the app
+  opens on the new version.
 - In Settings → Integrations → On this computer, turn on AI assistants and
   use **Set up Claude Desktop** (macOS or Windows direct build): Claude Desktop,
   restarted, should list the lastGLANCE tools. The tray popup's dot turns
