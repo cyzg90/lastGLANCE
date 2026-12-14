@@ -1,0 +1,17 @@
+address: 0.0.0.0
+port: 6065
+
+tls: false
+prefix: /
+debug: false
+
+directory: /data
+permissions: CRUD
+
+cors:
+  enabled: false
+
+users:
+  - username: "{env}ENV_USERNAME"
+    password: "{env}ENV_PASSWORD"
+    permissions: CRUD

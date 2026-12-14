@@ -3,11 +3,11 @@ services:
     image: ghcr.io/cyzg90/lastglance-webdav-custom:latest
     container_name: lastglance
     ports:
-      - "3020:80"
+      - "${APP_PORT:-3020}:80"
     environment:
       INTERNAL_WEBDAV_ROOT_URL: http://webdav:6065
-      INTERNAL_WEBDAV_USERNAME: ${WEBDAV_USERNAME}
-      INTERNAL_WEBDAV_PASSWORD: ${WEBDAV_PASSWORD}
+      INTERNAL_WEBDAV_USERNAME: ${WEBDAV_USERNAME:?Set WEBDAV_USERNAME in .env}
+      INTERNAL_WEBDAV_PASSWORD: ${WEBDAV_PASSWORD:?Set WEBDAV_PASSWORD in .env}
     depends_on:
       - webdav
     restart: unless-stopped
@@ -19,11 +19,13 @@ services:
       - -c
       - /config.yml
     environment:
-      ENV_USERNAME: ${WEBDAV_USERNAME}
-      ENV_PASSWORD: ${WEBDAV_PASSWORD}
+      ENV_USERNAME: ${WEBDAV_USERNAME:?Set WEBDAV_USERNAME in .env}
+      ENV_PASSWORD: ${WEBDAV_PASSWORD_HASH:?Set WEBDAV_PASSWORD_HASH in .env}
     volumes:
-      - ./webdav/config.yml:/config.yml:ro
-      - ./webdav/data:/data
+      - ./webdav-custom/config.yml:/config.yml:ro
+      - "${WEBDAV_DATA_DIR:-./webdav/data}:/data"
     expose:
       - "6065"
     restart: unless-stopped
+    healthcheck:
+      disable: true
