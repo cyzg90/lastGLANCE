@@ -514,9 +514,9 @@ function ConfigurableSyncSettingsView({ engine, dbEngine, syncError, syncErrorCo
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center app-safe-bottom bg-black/40 dark:bg-black/60 backdrop-blur-sm"
       onClick={e => { if (e.target === e.currentTarget) handleClose() }}
     >
-      <div className="w-full sm:max-w-md bg-white dark:bg-slate-800 rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700/50 flex flex-col max-h-[90svh]">
+      <div className="w-full sm:max-w-md bg-white dark:bg-slate-800 rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700/50 flex flex-col max-h-sheet">
         {/* Header */}
-        <div className="flex items-center gap-3 px-6 pt-6 pb-3 shrink-0">
+        <div className="flex items-center gap-3 px-6 pt-6 pb-3 short:pt-3 short:pb-2 shrink-0">
           <Cloud size={18} className="text-green-400 shrink-0" />
           <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 flex-1">{t('sync.title')}</h2>
           <button
@@ -815,8 +815,8 @@ function ConfigurableSyncSettingsView({ engine, dbEngine, syncError, syncErrorCo
               GLANCEvault (beta)
             </h3>
             {!(vaultEnabled && vaultPro) && (
-              <p className="text-xs text-amber-600 dark:text-amber-400">
-                ⚠️ Experimental. Requires a self-hosted GLANCEvault server, or a GLANCEvault Pro account key. Not recommended for most users.
+              <p className="text-xs text-slate-400 dark:text-slate-500">
+                Requires a self-hosted GLANCEvault server.
               </p>
             )}
             <div className="flex items-center justify-between gap-3 py-1">
@@ -1061,7 +1061,7 @@ function ConfigurableSyncSettingsView({ engine, dbEngine, syncError, syncErrorCo
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700/40 shrink-0">
+        <div className="px-6 py-4 short:pt-2.5 short:pb-3 border-t border-slate-100 dark:border-slate-700/40 shrink-0">
           <button
             onClick={handleClose}
             className="w-full py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"

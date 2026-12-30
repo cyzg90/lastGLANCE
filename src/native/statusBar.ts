@@ -22,15 +22,38 @@ export async function applyStatusBarTheme(isDark: boolean): Promise<void> {
   }
 }
 
-// Hide the status bar in landscape for a full-screen view; show it in portrait.
-// Registers an orientation listener and returns a cleanup function. No-op on web.
+// The bar is worth hiding only where its height is missed: a phone on its side.
+// An unfolded phone or a tablet has the room. Judged by the screen itself, never
+// by the page: the keyboard takes the page's height, and so does showing the
+// bar, which on a near-square screen (the Clicks Communicator's: 360x378
+// without the bar, 360x354 with it) turns the page landscape, and hiding it
+// turns the page back, forever.
+const SHORT_SIDE = 500
+function hidesBar(): boolean {
+  const { width, height, orientation } = window.screen
+  return orientation.type.startsWith('landscape') && Math.min(width, height) <= SHORT_SIDE
+}
+
+// Hide the status bar on a phone in landscape for a full-screen view; show it
+// everywhere else. Follows rotations and folds, and returns a cleanup function.
+// Android only: on iOS the same rule is in BridgeViewController.swift, as the
+// page cannot tell there. Just after an iPhone Duo unfolds, its orientation is
+// out of date, and with the keyboard up the bar was hidden there.
 export function initFullScreenInLandscape(): () => void {
-  if (!Capacitor.isNativePlatform()) return () => {}
-  const mq = window.matchMedia('(orientation: landscape)')
+  if (Capacitor.getPlatform() !== 'android') return () => {}
+  let hidden: boolean | null = null
   const apply = () => {
-    (mq.matches ? StatusBar.hide() : StatusBar.show()).catch(() => {})
+    const hide = hidesBar()
+    if (hide === hidden) return
+    hidden = hide
+    ;(hide ? StatusBar.hide() : StatusBar.show()).catch(() => {})
   }
   apply()
-  mq.addEventListener('change', apply)
-  return () => mq.removeEventListener('change', apply)
+  // Both: a fold can change the screen's shape with no rotation.
+  window.addEventListener('resize', apply)
+  window.screen.orientation.addEventListener('change', apply)
+  return () => {
+    window.removeEventListener('resize', apply)
+    window.screen.orientation.removeEventListener('change', apply)
+  }
 }
